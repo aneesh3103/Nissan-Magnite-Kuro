@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Nissan AR Video Experience</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.2/dist/mindar-image-aframe.prod.js"></script>
+    
+    <style>
+        :root {
+            --dark-background: #1a1a1a;
+            --primary-accent: #e50914;
+            --text-light: #f5f5f5;
+            --text-medium: #b3b3b3;
+            --button-bg: #000000;
+            --button-border: #FFFFFF;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--dark-background);
+            color: var(--text-light);
+            font-family: 'Inter', sans-serif;
+        }
+        
+        a-scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #scanner-gif {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80vw;
+            max-width: 400px;
+            z-index: 10000;
+            display: none;
+        }
+
+        #cta-button-html {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            background-color: var(--button-bg);
+            color: var(--text-light);
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid var(--button-border);
+            border-radius: 25px;
+            box-shadow: 0 0 10px 2px var(--button-border);
+            cursor: pointer;
+            z-index: 10002;
+            display: none;
+            transition: opacity 0.3s ease;
+        }
+        
+        .clickable {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        #start-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 10003;
+            box-sizing: border-box;
+        }
+
+        #start-button {
+            padding: 15px 30px;
+            background-color: var(--button-bg);
+            color: var(--text-light);
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid var(--button-border);
+            border-radius: 25px;
+            box-shadow: 0 0 10px 2px var(--button-border);
+            cursor: pointer;
+            margin-bottom: 20px; 
+        }
+
+        #start-instructions {
+            font-size: 20px;
+            line-height: 1.5;
+            margin-top: 20px; 
+        }
+    </style>
+</head>
+<body>
+
+    <a-scene mindar-image="imageTargetSrc: targets_nissan.mind; filterMinCF: 0.0001; filterBeta: 200;"
+             color-space="sRGB" 
+             renderer="colorManagement: true, physicallyCorrectLights: true, antialias: true" 
+             vr-mode-ui="enabled: false" 
+             device-orientation-permission-ui="enabled: false">
+        
+        <a-assets>
+            <video id="nissan-video" 
+                   src="nisaan.mp4" 
+                   preload="auto" 
+                   playsinline 
+                   webkit-playsinline 
+                   autoplay 
+                   loop 
+                   muted>
+            </video>
+        </a-assets>
+
+        <a-camera position="0 0 0" look-controls="enabled: false" cursor="rayOrigin: mouse" raycaster="objects: [data-raycastable]"></a-camera>
+
+        <a-entity id="marker-anchor" mindar-image-target="targetIndex: 0" smoothing="true">
+            <a-video 
+                src="#nissan-video" 
+                width="1.6" 
+                height="0.9" 
+                position="0 0 0.01" 
+                scale="1.0 1.0 1.0" 
+                rotation="0 0 0"
+                volume="100">
+            </a-video>
+        </a-entity>
+    </a-scene>
+
+    <div id="start-container">
+        <button id="start-button">START NISSAN AR EXPERIENCE</button>
+        <p id="start-instructions">Please allow camera permissions and scan the Nissan ad to begin the experience.</p>
+    </div>
+
+    <img id="scanner-gif" src="scanner.gif" alt="Scanning..." />
+    <button id="cta-button-html">REQUEST A CALLBACK</button>
+
+    <script>
+        const sceneEl = document.querySelector('a-scene');
+        const markerAnchor = document.querySelector('#marker-anchor');
+        const scannerGif = document.querySelector('#scanner-gif');
+        const videoElement = document.querySelector('#nissan-video');
+        const ctaButtonHTML = document.querySelector('#cta-button-html');
+        const startContainer = document.querySelector('#start-container');
+        const startButton = document.querySelector('#start-button');
+        
+        const adjustButtonPosition = () => {
+            const isPortrait = window.innerHeight > window.innerWidth;
+            if (isPortrait) {
+                ctaButtonHTML.style.bottom = '5%';
+            } else {
+                ctaButtonHTML.style.bottom = '15%'; 
+            }
+        };
+
+        startButton.addEventListener('click', () => {
+            startContainer.style.display = 'none';
+            videoElement.muted = false;
+            sceneEl.emit('startAR');
+
+            // NEW: Request fullscreen on button click
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`Error attempting to enable fullscreen: ${err.message} (${err.name})`);
+                });
+            } else if (document.documentElement.webkitRequestFullscreen) { /* Safari */
+                document.documentElement.webkitRequestFullscreen();
+            } else if (document.documentElement.msRequestFullscreen) { /* IE11 */
+                document.documentElement.msRequestFullscreen();
+            }
+        });
+
+        sceneEl.addEventListener('arReady', () => {
+            console.log("AR is ready, starting scan...");
+            scannerGif.style.display = 'block';
+            adjustButtonPosition();
+        });
+
+        markerAnchor.addEventListener('targetFound', () => {
+            console.log("Target found! Playing video.");
+            scannerGif.style.display = 'none';
+            
+            videoElement.currentTime = 0;
+            videoElement.play().catch(error => {
+                console.error("Video play failed:", error);
+            });
+        });
+
+        markerAnchor.addEventListener('targetLost', () => {
+            console.log("Target lost! Pausing video.");
+            scannerGif.style.display = 'block';
+            ctaButtonHTML.style.display = 'none';
+            
+            videoElement.pause();
+        });
+        
+        videoElement.addEventListener('timeupdate', () => {
+            if (videoElement.currentTime >= 6 && videoElement.currentTime <= 9) {
+                ctaButtonHTML.style.display = 'block';
+            } else {
+                ctaButtonHTML.style.display = 'none';
+            }
+        });
+
+        videoElement.addEventListener('ended', () => {
+            ctaButtonHTML.style.display = 'none';
+        });
+
+        ctaButtonHTML.addEventListener('click', () => {
+            console.log("HTML CTA button clicked!");
+            window.location.href = "https://www.one.nissan.in/request-a-callback?utm_source=metadome&utm_prev=configurator&config_accessories=&config_color=&config_background=g0ZA968_RpUd";
+        });
+
+        window.addEventListener('resize', adjustButtonPosition);
+        
+        adjustButtonPosition();
+
+        window.addEventListener("orientationchange", function() {
+            if (window.orientation !== 0) {
+                alert("For best results, please lock your screen rotation or use the experience in portrait mode.");
+            }
+        });
+    </script>
+</body>
+</html>
